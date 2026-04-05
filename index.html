@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="仕事管理">
+<title>仕事管理</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN',sans-serif;font-size:14px;background:#f5f5f5;color:#1a1a1a;min-height:100vh}
+header{background:#fff;border-bottom:1px solid #e5e5e5;padding:14px 16px;position:sticky;top:0;z-index:50}
+header h1{font-size:17px;font-weight:600;letter-spacing:.02em}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #e5e5e5;position:sticky;top:49px;z-index:49}
+.tab{flex:1;padding:11px 4px;font-size:12px;cursor:pointer;border:none;background:none;color:#888;border-bottom:2px solid transparent;text-align:center;font-family:inherit}
+.tab.active{color:#1a1a1a;border-bottom-color:#1a1a1a;font-weight:600}
+.pane{display:none;padding:12px 14px 80px}
+.pane.active{display:block}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.metric{background:#fff;border-radius:12px;padding:12px 14px;border:1px solid #ebebeb}
+.metric-label{font-size:10px;color:#888;margin-bottom:4px}
+.metric-value{font-size:17px;font-weight:600}
+.metric-value.green{color:#1a9e6e}
+.metric-value.red{color:#d04a2a}
+.metric-value.amber{color:#b07010}
+.toolbar{display:flex;gap:8px;margin-bottom:10px;align-items:center}
+.search-box{width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:10px;font-size:15px;background:#fff;margin-bottom:10px;font-family:inherit;outline:none}
+.search-box:focus{border-color:#1a1a1a}
+select.filter{padding:8px 10px;border:1px solid #ddd;border-radius:10px;background:#fff;font-size:13px;font-family:inherit;flex:1;outline:none;color:#1a1a1a}
+.btn{font-size:13px;padding:9px 16px;border-radius:10px;border:1px solid #ddd;background:#fff;color:#1a1a1a;cursor:pointer;font-family:inherit;white-space:nowrap;touch-action:manipulation}
+.btn-primary{background:#1a1a1a;color:#fff;border-color:#1a1a1a;font-weight:600}
+.btn-danger{color:#d04a2a;border-color:#d04a2a}
+.btn-success{color:#1a9e6e;border-color:#1a9e6e}
+.card-list{display:flex;flex-direction:column;gap:10px}
+.card{background:#fff;border-radius:14px;padding:14px 16px;border:1px solid #ebebeb}
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.card-title{font-weight:600;font-size:15px;flex:1;line-height:1.4}
+.card-amount{font-weight:700;font-size:16px;color:#1a1a1a;white-space:nowrap}
+.card-client{font-size:12px;color:#888;margin-bottom:10px}
+.card-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:5px 0;border-bottom:1px solid #f0f0f0}
+.card-row:last-of-type{border-bottom:none}
+.card-row-label{color:#888}
+.card-actions{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-unpaid{background:#fff3e0;color:#b07010}
+.badge-paid{background:#e8f5e9;color:#1a7a4a}
+.badge-invoiced{background:#e3f0fb;color:#1560a0}
+.badge-notinv{background:#fdecea;color:#c0392b}
+.inv-no{font-family:monospace;font-size:11px;color:#888}
+.empty{text-align:center;padding:50px 20px;color:#aaa;font-size:14px;line-height:2}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:200;align-items:flex-end;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:20px 20px 0 0;padding:20px 16px 40px;width:100%;max-height:92vh;overflow-y:auto}
+.modal-handle{width:40px;height:4px;background:#ddd;border-radius:2px;margin:0 auto 16px}
+.modal h3{font-size:16px;font-weight:700;margin-bottom:16px}
+.form-group{margin-bottom:12px;position:relative}
+.form-group label{display:block;font-size:12px;color:#888;margin-bottom:4px;font-weight:500}
+.form-group input,.form-group select{width:100%;padding:11px 12px;border:1px solid #ddd;border-radius:10px;font-size:16px;font-family:inherit;background:#fff;color:#1a1a1a;outline:none;-webkit-appearance:none;appearance:none}
+.form-group input:focus,.form-group select:focus{border-color:#1a1a1a}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-footer{display:flex;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid #f0f0f0}
+.modal-footer .btn{flex:1;text-align:center;padding:13px;font-size:15px}
+.hint{font-size:11px;color:#aaa;margin-top:3px}
+.ac-list{position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #ddd;border-radius:12px;z-index:300;max-height:200px;overflow-y:auto;margin-top:3px;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.12)}
+.ac-list.open{display:block}
+.ac-item{padding:11px 14px;font-size:14px;cursor:pointer;border-bottom:1px solid #f5f5f5}
+.ac-item:last-child{border-bottom:none}
+.ac-item:active{background:#f5f5f5}
+.ac-main{color:#1a1a1a;font-weight:500}
+.ac-sub{font-size:11px;color:#aaa;margin-top:2px}
+.section-title{font-size:11px;color:#aaa;font-weight:600;margin:16px 0 8px;text-transform:uppercase;letter-spacing:.08em}
+.backup-box{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;border:1px solid #ebebeb}
+.backup-box p{font-size:13px;color:#666;margin-bottom:12px;line-height:1.7}
+.backup-btn{width:100%;padding:13px;font-size:15px;border-radius:12px;border:1px solid #ddd;background:#fff;font-family:inherit;cursor:pointer;margin-bottom:8px;font-weight:600}
+.backup-btn.green{color:#1a9e6e;border-color:#1a9e6e}
+.backup-btn.blue{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.backup-btn.red{color:#d04a2a;border-color:#d04a2a}
+textarea.restore-ta{width:100%;height:110px;font-size:12px;padding:10px;border:1px solid #ddd;border-radius:10px;font-family:monospace;background:#f9f9f9;color:#333;resize:vertical;outline:none;margin-top:8px}
+.total-card{background:#fff;border-radius:14px;padding:14px 16px;border:1px solid #ebebeb;margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<header><h1>&#128188; 仕事管理</h1></header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('juchu')">受注</button>
+  <button class="tab" onclick="switchTab('hattyu')">発注</button>
+  <button class="tab" onclick="switchTab('total')">収支</button>
+  <button class="tab" onclick="switchTab('backup')">バックアップ</button>
+</div>
+
+<div id="pane-juchu" class="pane active">
+  <div class="metrics" id="juchu-metrics"></div>
+  <div class="toolbar">
+    <select class="filter" id="juchu-filter" onchange="render()">
+      <option value="all">すべて</option>
+      <option value="unpaid">入金待ち</option>
+      <option value="not-invoiced">請求書未発行</option>
+    </select>
+    <button class="btn btn-primary" onclick="openModal('juchu')">＋ 受注追加</button>
+  </div>
+  <input class="search-box" id="juchu-search" placeholder="&#128269; 検索..." oninput="render()">
+  <div id="juchu-list"></div>
+</div>
+
+<div id="pane-hattyu" class="pane">
+  <div class="metrics" id="hattyu-metrics"></div>
+  <div class="toolbar">
+    <select class="filter" id="hattyu-filter" onchange="render()">
+      <option value="all">すべて</option>
+      <option value="unpaid">支払い待ち</option>
+    </select>
+    <button class="btn btn-primary" onclick="openModal('hattyu')">＋ 発注追加</button>
+  </div>
+  <input class="search-box" id="hattyu-search" placeholder="&#128269; 検索..." oninput="render()">
+  <div id="hattyu-list"></div>
+</div>
+
+<div id="pane-total" class="pane">
+  <div id="total-content"></div>
+</div>
+
+<div id="pane-backup" class="pane">
+  <div class="section-title">書き出し（バックアップ）</div>
+  <div class="backup-box">
+    <p>データをテキストとしてコピーできます。LINEのノートやメモ帳に貼り付けて保存してください。</p>
+    <button class="backup-btn green" onclick="exportData()">&#128203; データをコピーする</button>
+    <div id="export-result" style="display:none;margin-top:10px">
+      <textarea class="restore-ta" id="export-text" readonly onclick="this.select()"></textarea>
+      <p class="hint" style="margin-top:4px">上を長押し→全選択→コピーして保存してください</p>
+    </div>
+  </div>
+
+  <div class="section-title">復元（インポート）</div>
+  <div class="backup-box">
+    <p>保存したテキストを貼り付けて「復元する」を押してください。今のデータに追加されます（重複スキップ）。</p>
+    <textarea class="restore-ta" id="restore-input" placeholder="ここにバックアップのテキストを貼り付け..."></textarea>
+    <button class="backup-btn blue" onclick="importData()" style="margin-top:10px">&#128194; 復元する</button>
+  </div>
+
+  <div class="section-title">全データ削除</div>
+  <div class="backup-box">
+    <p>削除前に必ずバックアップをとってください。</p>
+    <button class="backup-btn red" onclick="clearAll()">&#128465; 全データを削除する</button>
+  </div>
+
+  <div class="section-title">使い方のヒント</div>
+  <div class="backup-box">
+    <p style="margin:0">&#128241; このHTMLファイルをスマホに送ってブラウザで開くと使えます。<br><br>&#128190; 定期的にバックアップをとり、LINEノートやメール下書きなどに保存しておくと安心です。</p>
+  </div>
+</div>
+
+<!-- モーダル -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3 id="modal-title">受注を追加</h3>
+    <input type="hidden" id="modal-type">
+    <input type="hidden" id="modal-edit-id">
+
+    <div class="form-group">
+      <label>取引先</label>
+      <input type="text" id="f-client" placeholder="例: 株式会社〇〇" autocomplete="off" oninput="acInput('client')" onfocus="acInput('client')" onblur="acBlur('client')">
+      <div class="ac-list" id="ac-client"></div>
+    </div>
+    <div class="form-group">
+      <label>仕事内容</label>
+      <input type="text" id="f-content" placeholder="例: Webサイトデザイン" autocomplete="off" oninput="acInput('content')" onfocus="acInput('content')" onblur="acBlur('content')">
+      <div class="ac-list" id="ac-content"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>受注日 / 発注日</label>
+        <input type="date" id="f-order-date">
+      </div>
+      <div class="form-group">
+        <label>納品日</label>
+        <input type="date" id="f-delivery-date">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>請求書番号</label>
+        <input type="text" id="f-invoice-no" placeholder="空欄で自動採番">
+      </div>
+      <div class="form-group">
+        <label>請求書発行日</label>
+        <input type="date" id="f-invoice-date">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>請求書</label>
+        <select id="f-invoice-issued">
+          <option value="no">未発行</option>
+          <option value="yes">発行済み</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>入金 / 支払い</label>
+        <select id="f-payment-status">
+          <option value="unpaid">未入金</option>
+          <option value="paid">入金済み</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>入金日 / 支払日</label>
+        <input type="date" id="f-payment-date">
+      </div>
+      <div class="form-group">
+        <label>合計金額（円）</label>
+        <input type="number" id="f-amount" placeholder="150000" inputmode="numeric" autocomplete="off" onfocus="acAmountFocus()" onblur="acBlur('amount')">
+        <div class="ac-list" id="ac-amount"></div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>メモ</label>
+      <input type="text" id="f-memo" placeholder="任意メモ">
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal()" style="font-size:15px">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveItem()" style="font-size:15px">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var KEY_J='jm_j4',KEY_H='jm_h4',KEY_SEQ='jm_seq4';
+var state={tab:'juchu',juchu:[],hattyu:[]};
+
+function load(){
+  try{state.juchu=JSON.parse(localStorage.getItem(KEY_J))||[];}catch(e){state.juchu=[];}
+  try{state.hattyu=JSON.parse(localStorage.getItem(KEY_H))||[];}catch(e){state.hattyu=[];}
+}
+function save(){
+  localStorage.setItem(KEY_J,JSON.stringify(state.juchu));
+  localStorage.setItem(KEY_H,JSON.stringify(state.hattyu));
+}
+function nextNo(){
+  var n=(parseInt(localStorage.getItem(KEY_SEQ)||'0')+1);
+  localStorage.setItem(KEY_SEQ,n);
+  return 'INV-'+new Date().getFullYear()+'-'+('00'+n).slice(-3);
+}
+function fmt(n){return n?Number(n).toLocaleString('ja-JP')+'円':'—';}
+function fmtD(d){return d||'—';}
+function allItems(){return state.juchu.concat(state.hattyu);}
+
+function exportData(){
+  var data=JSON.stringify({juchu:state.juchu,hattyu:state.hattyu,seq:localStorage.getItem(KEY_SEQ)||'0',ver:4});
+  var box=document.getElementById('export-result');
+  var ta=document.getElementById('export-text');
+  ta.value=data;
+  box.style.display='block';
+  ta.select();
+  try{
+    if(navigator.clipboard){navigator.clipboard.writeText(data).then(function(){alert('コピーしました！\nLINEノートやメモ帳に貼り付けて保存してください。');});}
+    else{document.execCommand('copy');alert('コピーしました！\nLINEノートやメモ帳に貼り付けて保存してください。');}
+  }catch(e){alert('上のテキストを長押しして全選択→コピーして保存してください。');}
+}
+
+function importData(){
+  var txt=document.getElementById('restore-input').value.trim();
+  if(!txt){alert('テキストを貼り付けてください');return;}
+  try{
+    var d=JSON.parse(txt);
+    if(!d.juchu&&!d.hattyu){throw new Error();}
+    var addJ=(d.juchu||[]).filter(function(ni){return!state.juchu.some(function(ei){return ei.invoiceNo===ni.invoiceNo&&ei.content===ni.content;});});
+    var addH=(d.hattyu||[]).filter(function(ni){return!state.hattyu.some(function(ei){return ei.invoiceNo===ni.invoiceNo&&ei.content===ni.content;});});
+    state.juchu=state.juchu.concat(addJ);
+    state.hattyu=state.hattyu.concat(addH);
+    if(d.seq)localStorage.setItem(KEY_SEQ,d.seq);
+    save();
+    document.getElementById('restore-input').value='';
+    alert('復元完了！\n受注: '+addJ.length+'件、発注: '+addH.length+'件 を追加しました。');
+    switchTab('juchu');
+  }catch(e){alert('データの形式が正しくありません。\nバックアップのテキストをそのまま貼り付けてください。');}
+}
+
+function clearAll(){
+  if(!confirm('全データを削除しますか？\nこの操作は元に戻せません。\n先にバックアップをとってください。'))return;
+  state.juchu=[];state.hattyu=[];
+  localStorage.removeItem(KEY_SEQ);
+  save();render();
+  alert('削除しました。');
+}
+
+function switchTab(t){
+  state.tab=t;
+  var tabs=['juchu','hattyu','total','backup'];
+  tabs.forEach(function(x,i){
+    var pane=document.getElementById('pane-'+x);
+    var tab=document.querySelectorAll('.tab')[i];
+    if(x===t){pane.classList.add('active');tab.classList.add('active');}
+    else{pane.classList.remove('active');tab.classList.remove('active');}
+  });
+  render();
+}
+
+function render(){
+  if(state.tab==='juchu')renderJuchu();
+  else if(state.tab==='hattyu')renderHattyu();
+  else if(state.tab==='total')renderTotal();
+}
+
+function filtered(arr,type){
+  var q=(document.getElementById(type+'-search')?document.getElementById(type+'-search').value:'').toLowerCase();
+  var f=document.getElementById(type+'-filter')?document.getElementById(type+'-filter').value:'all';
+  return arr.filter(function(i){
+    var m=!q||(i.content||'').toLowerCase().indexOf(q)>=0||(i.client||'').toLowerCase().indexOf(q)>=0||(i.invoiceNo||'').toLowerCase().indexOf(q)>=0;
+    var p=true;
+    if(f==='unpaid')p=i.paymentStatus==='unpaid';
+    if(f==='not-invoiced')p=i.invoiceIssued==='no';
+    return m&&p;
+  });
+}
+
+function cardHTML(i,type,ri){
+  var isJ=type==='juchu';
+  var invBadge=i.invoiceIssued==='yes'
+    ?'<span class="badge badge-invoiced">'+(isJ?'発行済み':'受領済み')+'</span>'
+    :'<span class="badge badge-notinv">'+(isJ?'未発行':'未受領')+'</span>';
+  var payBadge=i.paymentStatus==='paid'
+    ?'<span class="badge badge-paid">'+(isJ?'入金済み':'支払済み')+'</span>'
+    :'<span class="badge badge-unpaid">'+(isJ?'未入金':'未払い')+'</span>';
+  return '<div class="card">'
+    +'<div class="card-top"><div class="card-title">'+(i.content||'（内容なし）')+'</div><div class="card-amount">'+fmt(i.amount)+'</div></div>'
+    +'<div class="card-client">'+(i.client||'取引先未設定')+'</div>'
+    +'<div class="card-row"><span class="card-row-label">'+(isJ?'受注日':'発注日')+'</span><span>'+fmtD(i.orderDate)+'</span></div>'
+    +'<div class="card-row"><span class="card-row-label">納品日</span><span>'+fmtD(i.deliveryDate)+'</span></div>'
+    +'<div class="card-row"><span class="card-row-label">請求書番号</span><span class="inv-no">'+(i.invoiceNo||'—')+'</span></div>'
+    +'<div class="card-row"><span class="card-row-label">請求書</span><span>'+invBadge+'</span></div>'
+    +'<div class="card-row"><span class="card-row-label">請求日</span><span>'+fmtD(i.invoiceDate)+'</span></div>'
+    +'<div class="card-row"><span class="card-row-label">'+(isJ?'入金':'支払い')+'</span><span>'+payBadge+'</span></div>'
+    +'<div class="card-row"><span class="card-row-label">'+(isJ?'入金日':'支払日')+'</span><span>'+fmtD(i.paymentDate)+'</span></div>'
+    +(i.memo?'<div class="card-row"><span class="card-row-label">メモ</span><span style="color:#888">'+i.memo+'</span></div>':'')
+    +'<div class="card-actions">'
+    +'<button class="btn" style="font-size:13px;padding:7px 16px" onclick="editItem(\''+type+'\','+ri+')">編集</button>'
+    +'<button class="btn btn-danger" style="font-size:13px;padding:7px 16px" onclick="deleteItem(\''+type+'\','+ri+')">削除</button>'
+    +'</div></div>';
+}
+
+function renderJuchu(){
+  var list=filtered(state.juchu,'juchu');
+  var total=state.juchu.reduce(function(s,i){return s+(Number(i.amount)||0);},0);
+  var paid=state.juchu.filter(function(i){return i.paymentStatus==='paid';}).reduce(function(s,i){return s+(Number(i.amount)||0);},0);
+  var notInv=state.juchu.filter(function(i){return i.invoiceIssued==='no';}).length;
+  document.getElementById('juchu-metrics').innerHTML=
+    '<div class="metric"><div class="metric-label">受注総額</div><div class="metric-value">'+Number(total).toLocaleString('ja-JP')+'円</div></div>'
+    +'<div class="metric"><div class="metric-label">入金済み</div><div class="metric-value green">'+Number(paid).toLocaleString('ja-JP')+'円</div></div>'
+    +'<div class="metric"><div class="metric-label">入金待ち</div><div class="metric-value amber">'+Number(total-paid).toLocaleString('ja-JP')+'円</div></div>'
+    +'<div class="metric"><div class="metric-label">請求未発行</div><div class="metric-value amber">'+notInv+'件</div></div>';
+  document.getElementById('juchu-list').innerHTML=list.length
+    ?'<div class="card-list">'+list.map(function(i){return cardHTML(i,'juchu',state.juchu.indexOf(i));}).join('')+'</div>'
+    :'<div class="empty">受注データがありません<br>「＋ 受注追加」から登録してください</div>';
+}
+
+function renderHattyu(){
+  var list=filtered(state.hattyu,'hattyu');
+  var total=state.hattyu.reduce(function(s,i){return s+(Number(i.amount)||0);},0);
+  var paid=state.hattyu.filter(function(i){return i.paymentStatus==='paid';}).reduce(function(s,i){return s+(Number(i.amount)||0);},0);
+  document.getElementById('hattyu-metrics').innerHTML=
+    '<div class="metric"><div class="metric-label">発注総額</div><div class="metric-value">'+Number(total).toLocaleString('ja-JP')+'円</div></div>'
+    +'<div class="metric"><div class="metric-label">支払い済み</div><div class="metric-value green">'+Number(paid).toLocaleString('ja-JP')+'円</div></div>'
+    +'<div class="metric"><div class="metric-label">支払い待ち</div><div class="metric-value red">'+Number(total-paid).toLocaleString('ja-JP')+'円</div></div>'
+    +'<div class="metric"><div class="metric-label">件数</div><div class="metric-value">'+state.hattyu.length+'件</div></div>';
+  document.getElementById('hattyu-list').innerHTML=list.length
+    ?'<div class="card-list">'+list.map(function(i){return cardHTML(i,'hattyu',state.hattyu.indexOf(i));}).join('')+'</div>'
+    :'<div class="empty">発注データがありません</div>';
+}
+
+function renderTotal(){
+  var jT=state.juchu.reduce(function(s,i){return s+(Number(i.amount)||0);},0);
+  var hT=state.hattyu.reduce(function(s,i){return s+(Number(i.amount)||0);},0);
+  var jP=state.juchu.filter(function(i){return i.paymentStatus==='paid';}).reduce(function(s,i){return s+(Number(i.amount)||0);},0);
+  var hP=state.hattyu.filter(function(i){return i.paymentStatus==='paid';}).reduce(function(s,i){return s+(Number(i.amount)||0);},0);
+  var profit=jT-hT,cf=jP-hP;
+  document.getElementById('total-content').innerHTML=
+    '<div class="metrics" style="grid-template-columns:1fr 1fr">'
+    +'<div class="metric"><div class="metric-label">受注総額</div><div class="metric-value">'+Number(jT).toLocaleString('ja-JP')+'円</div></div>'
+    +'<div class="metric"><div class="metric-label">発注総額</div><div class="metric-value">'+Number(hT).toLocaleString('ja-JP')+'円</div></div>'
+    +'<div class="metric"><div class="metric-label">粗利（受注－発注）</div><div class="metric-value '+(profit>=0?'green':'red')+'">'+Number(profit).toLocaleString('ja-JP')+'円</div></div>'
+    +'<div class="metric"><div class="metric-label">実CF（入金－支払）</div><div class="metric-value '+(cf>=0?'green':'red')+'">'+Number(cf).toLocaleString('ja-JP')+'円</div></div>'
+    +'</div>'
+    +'<div class="section-title">受注 — 入金状況</div>'
+    +'<div class="total-card">'
+    +'<div class="card-row"><span class="card-row-label">入金済み</span><span style="color:#1a9e6e;font-weight:600">'+state.juchu.filter(function(i){return i.paymentStatus==='paid';}).length+'件 / '+Number(jP).toLocaleString('ja-JP')+'円</span></div>'
+    +'<div class="card-row"><span class="card-row-label">未入金</span><span style="color:#b07010;font-weight:600">'+state.juchu.filter(function(i){return i.paymentStatus==='unpaid';}).length+'件 / '+Number(jT-jP).toLocaleString('ja-JP')+'円</span></div>'
+    +'<div class="card-row"><span class="card-row-label">請求書未発行</span><span>'+state.juchu.filter(function(i){return i.invoiceIssued==='no';}).length+'件</span></div>'
+    +'</div>'
+    +'<div class="section-title">発注 — 支払い状況</div>'
+    +'<div class="total-card">'
+    +'<div class="card-row"><span class="card-row-label">支払済み</span><span style="color:#1a9e6e;font-weight:600">'+state.hattyu.filter(function(i){return i.paymentStatus==='paid';}).length+'件 / '+Number(hP).toLocaleString('ja-JP')+'円</span></div>'
+    +'<div class="card-row"><span class="card-row-label">未払い</span><span style="color:#d04a2a;font-weight:600">'+state.hattyu.filter(function(i){return i.paymentStatus==='unpaid';}).length+'件 / '+Number(hT-hP).toLocaleString('ja-JP')+'円</span></div>'
+    +'</div>';
+}
+
+function getSuggestions(field){
+  var type=document.getElementById('modal-type').value;
+  var arr=state[type];
+  var val=document.getElementById('f-'+field)?document.getElementById('f-'+field).value.toLowerCase().trim():'';
+  var client=document.getElementById('f-client').value.trim();
+  if(field==='client'){
+    var seen={},res=[];
+    allItems().forEach(function(i){if(!i.client||seen[i.client])return;if(!val||i.client.toLowerCase().indexOf(val)>=0){seen[i.client]=1;res.push({main:i.client});}});
+    return res.slice(0,6);
+  }
+  if(field==='content'){
+    var seen={},res=[];
+    var pri=client?arr.filter(function(i){return i.client===client;}):[];
+    var rest=arr.filter(function(i){return!client||i.client!==client;});
+    pri.concat(rest).forEach(function(i){
+      var k=i.content+'|'+(i.client||'');
+      if(!i.content||seen[k])return;
+      if(!val||i.content.toLowerCase().indexOf(val)>=0){seen[k]=1;res.push({main:i.content,sub:i.client||'',amount:i.amount});}
+    });
+    return res.slice(0,6);
+  }
+  if(field==='amount'){
+    var c=document.getElementById('f-client').value.trim();
+    var ct=document.getElementById('f-content').value.trim();
+    var seen={},res=[];
+    arr.filter(function(i){return(c&&i.client===c)||(ct&&i.content===ct);}).forEach(function(i){
+      if(!i.amount||seen[i.amount])return;
+      seen[i.amount]=1;
+      res.push({main:Number(i.amount).toLocaleString('ja-JP')+'円',sub:(i.client||'')+(i.content?' / '+i.content:''),raw:i.amount});
+    });
+    return res.slice(0,5);
+  }
+  return[];
+}
+
+function acInput(field){
+  var list=document.getElementById('ac-'+field);
+  if(!list)return;
+  var s=getSuggestions(field);
+  if(!s.length){list.classList.remove('open');list.innerHTML='';return;}
+  list.innerHTML=s.map(function(sg,i){
+    return '<div class="ac-item" onmousedown="acSelect(event,\''+field+'\','+i+')" ontouchstart="acSelect(event,\''+field+'\','+i+')">'
+      +'<div class="ac-main">'+sg.main+'</div>'
+      +(sg.sub?'<div class="ac-sub">'+sg.sub+(sg.amount?' — '+Number(sg.amount).toLocaleString('ja-JP')+'円':'')+'</div>':'')
+      +'</div>';
+  }).join('');
+  list._s=s;list.classList.add('open');
+}
+function acAmountFocus(){
+  var c=document.getElementById('f-client').value.trim();
+  var ct=document.getElementById('f-content').value.trim();
+  if(c||ct)acInput('amount');
+}
+function acSelect(e,field,idx){
+  e.preventDefault();
+  var list=document.getElementById('ac-'+field);
+  var s=list._s[idx];
+  if(!s)return;
+  if(field==='amount')document.getElementById('f-amount').value=s.raw;
+  else document.getElementById('f-'+field).value=s.main;
+  list.classList.remove('open');
+  if(field==='client')setTimeout(function(){acInput('content');},50);
+  if(field==='content'&&s.amount&&!document.getElementById('f-amount').value)document.getElementById('f-amount').value=s.amount;
+}
+function acBlur(field){setTimeout(function(){var l=document.getElementById('ac-'+field);if(l)l.classList.remove('open');},250);}
+
+function openModal(type){
+  document.getElementById('modal-type').value=type;
+  document.getElementById('modal-edit-id').value='';
+  document.getElementById('modal-title').textContent=type==='juchu'?'受注を追加':'発注を追加';
+  ['content','client','order-date','delivery-date','invoice-no','invoice-date','memo','amount'].forEach(function(f){var el=document.getElementById('f-'+f);if(el)el.value='';});
+  document.getElementById('f-invoice-issued').value='no';
+  document.getElementById('f-payment-status').value='unpaid';
+  document.getElementById('modal').classList.add('open');
+}
+function editItem(type,idx){
+  var item=state[type][idx];
+  document.getElementById('modal-type').value=type;
+  document.getElementById('modal-edit-id').value=idx;
+  document.getElementById('modal-title').textContent='編集';
+  document.getElementById('f-content').value=item.content||'';
+  document.getElementById('f-client').value=item.client||'';
+  document.getElementById('f-order-date').value=item.orderDate||'';
+  document.getElementById('f-delivery-date').value=item.deliveryDate||'';
+  document.getElementById('f-invoice-no').value=item.invoiceNo||'';
+  document.getElementById('f-invoice-date').value=item.invoiceDate||'';
+  document.getElementById('f-invoice-issued').value=item.invoiceIssued||'no';
+  document.getElementById('f-payment-date').value=item.paymentDate||'';
+  document.getElementById('f-payment-status').value=item.paymentStatus||'unpaid';
+  document.getElementById('f-amount').value=item.amount||'';
+  document.getElementById('f-memo').value=item.memo||'';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+function saveItem(){
+  var type=document.getElementById('modal-type').value;
+  var editId=document.getElementById('modal-edit-id').value;
+  var invoiceNo=document.getElementById('f-invoice-no').value.trim()||nextNo();
+  var item={
+    content:document.getElementById('f-content').value,
+    client:document.getElementById('f-client').value,
+    orderDate:document.getElementById('f-order-date').value,
+    deliveryDate:document.getElementById('f-delivery-date').value,
+    invoiceNo:invoiceNo,
+    invoiceDate:document.getElementById('f-invoice-date').value,
+    invoiceIssued:document.getElementById('f-invoice-issued').value,
+    paymentDate:document.getElementById('f-payment-date').value,
+    paymentStatus:document.getElementById('f-payment-status').value,
+    amount:document.getElementById('f-amount').value,
+    memo:document.getElementById('f-memo').value
+  };
+  if(!item.content){alert('仕事内容を入力してください');return;}
+  if(editId!=='')state[type][Number(editId)]=item;
+  else state[type].push(item);
+  save();closeModal();render();
+}
+function deleteItem(type,idx){
+  if(!confirm('削除しますか？'))return;
+  state[type].splice(idx,1);save();render();
+}
+load();render();
+</script>
+</body>
+</html>
